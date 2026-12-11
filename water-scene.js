@@ -2,62 +2,178 @@
 const LagoonScene = (() => {
   const tau = Math.PI * 2;
   const {sin, cos} = Math;
-  function paintWater(ctx, w, h, wash) {
-    if (wash) {
-      ctx.drawImage(wash, 0, 0, w, h);
-    } else {
-      const blue = ctx.createLinearGradient(w*.08, 0, w*.92, h);
-      blue.addColorStop(0, '#ecfaff');
-      blue.addColorStop(.46, '#caedf9');
-      blue.addColorStop(1, '#9cd9f4');
-      ctx.fillStyle = blue;
-      ctx.fillRect(0, 0, w, h);
+  function paintWater(ctx, w, h, [x,y], wash) {
+    const hasWash = !!wash.naturalWidth;
+    ctx.save();
+    if (hasWash) {
+      const scale = Math.max(w / wash.naturalWidth, h / wash.naturalHeight);
+      const iw = wash.naturalWidth * scale, ih = wash.naturalHeight * scale;
+      ctx.drawImage(wash, (w - iw) / 2, (h - ih) / 2, iw, ih);
     }
-  }
+    // Keep the sampled blues brightest at the shared center, with more pigment showing farther out.
+    ctx.scale(w,h);
+    const blue = ctx.createRadialGradient(x,y,0,x,y,Math.hypot(Math.max(x,1-x), Math.max(y,1-y)));
+    for (const [offset, color, coverage] of [
+      [0, '#0968bb', ''], [.22, '#055cb6', 'b8'], [.46, '#024997', '3d'],
+      [.72, '#023276', '65'], [1, '#011c51', 'bd'],
+    ]) blue.addColorStop(offset, color + (hasWash ? coverage : ''));
+    ctx.fillStyle = blue;
+    ctx.fillRect(0,0,1,1);
 
-  const forewing = new Path2D('M0 3C6-10 16-21 28-23C34-24 37-21 36-16C34-8 31-6 27-4C26 0 20 0 16 2L0 5Z');
-  const hindwing = new Path2D('M0 4C9-1 20-3 27 0C31 3 28 6 26 7Q25 11 21 11Q20 15 16 13Q13 17 9 13C5 14 2 10 0 6Z');
-  const veins = new Path2D('M2 3Q17-7 31-21M7 0Q17-13 24-21M9 1Q23-5 34-15M12 1Q24-3 31-8M4 5Q14 0 26 1M4 6Q16 4 24 7M4 7Q12 8 17 13M18-9Q24-10 29-14');
-  const palettes = [
-    ['#1833a2', '#3659df', '#78b7fc', '#cdeeff', '#223e9f', '#d9f0ff'],
-    ['#204eaa', '#498be4', '#a1d8fa', '#ddfaff', '#3064aa', '#e3f7ff'],
-    ['#3686b5', '#6bbbe0', '#c3ecfa', '#edfaff', '#4c88ac', '#fff'],
-  ];
-  function wing(ctx, fold, side, palette, gleam) {
-    ctx.save(); ctx.transform(side * fold, -.19 * (1 - fold) * gleam, .11 * (1 - fold), .9 + .1 * fold, 0, 0);
-    const grad = ctx.createLinearGradient(0, 3, 30, -17);
-    grad.addColorStop(0, palette[0]); grad.addColorStop(.38, palette[1]);
-    grad.addColorStop(.80, palette[2]); grad.addColorStop(1, palette[4]);
-    ctx.fillStyle = grad; ctx.strokeStyle = palette[4]; ctx.lineWidth = .9;
-    ctx.fill(hindwing); ctx.stroke(hindwing); ctx.fill(forewing); ctx.stroke(forewing);
-    ctx.strokeStyle = palette[5]; ctx.globalAlpha *= .69; ctx.lineWidth = .62; ctx.stroke(veins);
-    ctx.globalAlpha *= .58;
-    ctx.strokeStyle = palette[3]; ctx.lineWidth = 1.15;
-    ctx.beginPath(); ctx.moveTo(12, -10); ctx.quadraticCurveTo(23, -24, 32, -22); ctx.stroke();
+    // Deepen the sky above the header and let the blue open out toward the stars' center.
+    const depth = ctx.createLinearGradient(0,0,0,1);
+    depth.addColorStop(0, '#011641de');
+    depth.addColorStop(y * .34, '#011641a8');
+    depth.addColorStop(y * .75, '#01164131');
+    depth.addColorStop(y, '#01164100');
+    depth.addColorStop(.78 + y * .10, '#01164100');
+    depth.addColorStop(1, '#01164154');
+    ctx.fillStyle = depth;
+    ctx.fillRect(0,0,1,1);
     ctx.restore();
   }
-  function flight(i, t) {
-    const f = t * (.27 + i * .032) + i * 2.53;
-    const x = [.36, .70, .196][i] + [.165, .14, .09][i] * sin(f) + .018 * sin(2.12 * f);
-    const y = [.285, .628, .45][i] + [.085, .095, .092][i] * cos(f * .94) - .008 * sin(f * 3.2);
-    return {x, y, roll: -.24 * cos(f) + .14 * sin(f * .6), scale: [1, .70, .54][i]};
+
+  function paintPicture(ctx, image, w, h, [x,y,iw,ih]) {
+    // Extend only the artwork's edge colors into the margins, without mirroring the subject.
+    const vertical = h - ih > 1;
+    if (!vertical && w - iw <= 1) {
+      ctx.drawImage(image, 0, 0, w, h);
+      return;
+    }
+    const start = vertical ? y : x;
+    const length = vertical ? ih : iw;
+    const extent = vertical ? h : w;
+    const feather = .075;
+    ctx.save();
+    ctx.drawImage(image, x, y, iw, ih);
+    const mask = ctx.createLinearGradient(vertical ? 0 : start, vertical ? start : 0,
+      vertical ? 0 : start + length, vertical ? start + length : 0);
+    mask.addColorStop(0, 'transparent');
+    mask.addColorStop(feather, '#000');
+    mask.addColorStop(1 - feather, '#000');
+    mask.addColorStop(1, 'transparent');
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.fillStyle = mask;
+    ctx.fillRect(0, 0, w, h);
+
+    const sw = image.naturalWidth, sh = image.naturalHeight;
+    const sample = Math.max(1, Math.round((vertical ? sh : sw) * .02));
+    const strip = document.createElement('canvas');
+    strip.width = vertical ? 16 : 1;
+    strip.height = vertical ? 1 : 16;
+    const edge = strip.getContext('2d');
+    edge.imageSmoothingQuality = 'high';
+    ctx.globalCompositeOperation = 'destination-over';
+    for (const trailing of [false, true]) {
+      const from = trailing ? (vertical ? sh : sw) - sample : 0;
+      edge.drawImage(image, vertical ? 0 : from, vertical ? from : 0,
+        vertical ? sw : sample, vertical ? sample : sh, 0, 0, strip.width, strip.height);
+      const leadingEnd = Math.ceil(start + length * feather) + 1;
+      const offset = trailing ? Math.floor(start + length * (1 - feather)) - 1 : 0;
+      const span = trailing ? extent - offset : leadingEnd;
+      if (vertical) ctx.drawImage(strip, 0, offset, w, span);
+      else ctx.drawImage(strip, offset, 0, span, h);
+    }
+    ctx.restore();
   }
-  function butterfly(ctx, w, h, pose, i, t, alpha, reflection) {
-    const {x, y, roll, scale} = pose;
-    // Ease into a few strokes and back to a glide with the wings open.
-    const effort = .5 - .5 * cos(tau * (t / (2.6 + i * .24) + i * .23));
-    const flutter = cos(tau * (t * (1.95 + i * .18) + i * .31));
-    const fold = .93 - (.028 + .44 * effort ** 2) * (.5 + .5 * flutter);
-    ctx.save(); ctx.globalAlpha = alpha;
-    ctx.translate(w * x, h * y + (reflection ? w * .045 : 0));
-    const s = w * .00123 * scale;
-    ctx.scale(s, reflection ? -.47 * s : s); ctx.rotate(roll);
-    ctx.save(); ctx.globalAlpha *= .62; wing(ctx, fold * .78, -1, palettes[Math.min(2, i + 1)], flutter); ctx.restore();
-    wing(ctx, fold, 1, palettes[i], flutter);
-    ctx.strokeStyle = palettes[i][0]; ctx.lineWidth = 1.2; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(0, 10); ctx.quadraticCurveTo(-1, 5, 0, -4); ctx.stroke();
-    ctx.lineWidth = .52; ctx.beginPath(); ctx.moveTo(0, -3); ctx.quadraticCurveTo(-3, -8, -5, -7);
-    ctx.moveTo(0, -3); ctx.quadraticCurveTo(2, -9, 5, -9); ctx.stroke();
+
+  // Draw the hairline exposures once. Rotate them as a single circular field in screen space.
+  function makeStarTrails(w, h, [cx,cy]) {
+    const x = w * cx, y = h * cy;
+    const outer = Math.ceil(Math.hypot(Math.max(x,w-x), Math.max(y,h-y))) + 3;
+    const diameter = outer * 2;
+    const pixels = Math.ceil(Math.min(1800, diameter * Math.min(1.5, devicePixelRatio || 1)));
+    const sky = document.createElement('canvas');
+    sky.width = sky.height = pixels;
+    const ink = sky.getContext('2d');
+    if (!ink) return null;
+    ink.setTransform(pixels / diameter, 0, 0, pixels / diameter, pixels / 2, pixels / 2);
+
+    let seed = 12863;
+    const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+    const shortSide = Math.min(w, h);
+    const inner = shortSide * .09;
+    const rings = Math.min(220, Math.ceil((outer - inner) / Math.max(2.4, shortSide * .0049)));
+    const stroke = Math.max(.85, Math.min(1.14, shortSide / 435));
+    const arc = (radius, start, end, color, alpha, width) => {
+      const gradient = ink.createLinearGradient(radius * cos(start), radius * sin(start), radius * cos(end), radius * sin(end));
+      gradient.addColorStop(0, 'rgba(' + color + ',0)');
+      gradient.addColorStop(.22, 'rgba(' + color + ',' + alpha + ')');
+      gradient.addColorStop(.76, 'rgba(' + color + ',' + alpha * .82 + ')');
+      gradient.addColorStop(1, 'rgba(' + color + ',0)');
+      ink.strokeStyle = gradient;
+      ink.lineWidth = width;
+      ink.beginPath();
+      ink.arc(0, 0, radius, start, end);
+      ink.stroke();
+    };
+    for (let i = 0; i < rings; i++) {
+      const depth = ((i + .16 + .68 * random()) / rings) ** .86;
+      const radius = inner + (outer - inner) * depth;
+      const segments = 3 + Math.floor(3 * random() + 5 * depth);
+      const spacing = tau / segments, offset = tau * random();
+      for (let j = 0; j < segments; j++) {
+        const start = offset + (j + .46 * random()) * spacing;
+        const light = random();
+        const length = shortSide * (.045 + .31 * random() ** 1.5 + .20 * light ** 7);
+        const end = start + Math.min(.82, length / radius, spacing * .53);
+        const color = light > .88 ? '214,238,255' : light > .42 ? '148,207,255' : '102,167,234';
+        const alpha = (.10 + .48 * light ** 2.5) * Math.min(1, .32 + depth * 3.7);
+        arc(radius, start, end, color, alpha, stroke * (.48 + .41 * light * light));
+      }
+    }
+
+    // Looser bundles of long exposures give the short trails a few distinct silver-blue sweeps.
+    const gap = shortSide * .104;
+    for (let i = 0; inner + gap * (i + .75) < outer; i++) {
+      const radius = inner + gap * (i + .75 + .6 * random());
+      const count = 2 + Math.floor(3 * radius / outer);
+      const spacing = tau / count;
+      const offset = .82 + 2.4 * i;
+      for (let j = 0; j < count; j++) {
+        const start = offset + (j + .4 * random()) * spacing;
+        const sweep = Math.min(1.58, spacing * .78, shortSide * (.28 + .53 * random()) / radius);
+        const light = (.52 + .34 * random()) * Math.min(1, .46 + 1.9 * radius / shortSide);
+        arc(radius, start, start + sweep, '71,156,253', light * .25, stroke * 3.2);
+        arc(radius, start, start + sweep, '199,235,255', light, stroke * 1.05);
+        arc(radius - gap * .058, start - sweep * .18, start + sweep * .58, '129,205,255', light * .49, stroke * .66);
+        arc(radius + gap * .064, start + sweep * .34, start + sweep * 1.12, '150,212,255', light * .40, stroke * .59);
+      }
+    }
+    return {sky, x, y, outer};
+  }
+
+  function softenTrails(ctx, x, y, inner, outer, strength) {
+    const mask = ctx.createRadialGradient(x,y,inner,x,y,outer);
+    mask.addColorStop(0, 'rgba(0,0,0,' + strength + ')');
+    mask.addColorStop(1, 'transparent');
+    ctx.fillStyle = mask;
+    ctx.fillRect(x - outer, y - outer, outer * 2, outer * 2);
+  }
+
+  function paintStarTrails(ctx, field, w, h, time, alpha, pools, titleBounds) {
+    if (!field || alpha <= .01) return;
+    const {sky, x, y, outer} = field;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(x,y);
+    ctx.rotate(time * .077);
+    ctx.drawImage(sky, -outer, -outer, outer * 2, outer * 2);
+    ctx.restore();
+
+    // Only the star-trail layer is present when these masks are applied.
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-out';
+    for (const [px,py,r] of pools) {
+      softenTrails(ctx, px*w, py*h, 12, 38, .43);
+      if (r <= 0) continue;
+      const feather = Math.min(.215, Math.max(.063, r * .75));
+      softenTrails(ctx, px*w, py*h, Math.max(0, r - feather) * w, (r + .018) * w, Math.min(1, r/.14));
+    }
+    const [left,top,right,bottom] = titleBounds;
+    ctx.translate((left + right) * .5, (top + bottom) * .5);
+    ctx.scale((right - left) * .5 + 16, (bottom - top) * .5 + 16);
+    softenTrails(ctx, 0, 0, .57, 1.20, .57);
     ctx.restore();
   }
 
@@ -97,5 +213,5 @@ const LagoonScene = (() => {
     const a = strong ? 1 : .67;
     droplet(ctx, w*x + w*.017*(1-p), h*y - fall*(1-p*p), w*.0038*a, w*(.007+.025*p)*a, Math.min(1, p*5)*alpha);
   }
-  return {paintWater, flight, butterfly, splashPaths, splash, fallingDrop};
+  return {paintWater, paintPicture, makeStarTrails, paintStarTrails, splashPaths, splash, fallingDrop};
 })();

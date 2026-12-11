@@ -1,6 +1,5 @@
-// The wave solver uses square cells in the 1200:1754 coordinates of the original art.
-function lagoonWaves() {
-  const nx = 106, ny = 155;
+// Use roughly square cells across both portrait and landscape crops.
+function lagoonWaves(nx, ny) {
   let curr = new Float32Array(nx * ny), prev = new Float32Array(curr.length);
   const decay = curr.map((_, i) => {
     const x = i % nx, y = Math.floor(i / nx);
@@ -50,9 +49,11 @@ function lagoonWaves() {
   };
 }
 
-function createWaterSurface(sky, spots) {
+function createWaterSurface(sky, spots, artworkSrc) {
   const surface = sky.querySelector('.water-surface');
-  const art = sky.querySelector('.sky-art');
+  const picture = sky.querySelector('.sky-picture');
+  const art = new Image();
+  const wash = new Image();
   const film = surface.querySelector('.water-film');
   const bed = surface.querySelector('.water-bed');
   const canvas = surface.querySelector('.water-over');
@@ -60,53 +61,71 @@ function createWaterSurface(sky, spots) {
   const bg = bed.getContext('2d');
   const shade = surface.querySelector('.water-shade');
   const plate = document.createElement('canvas');
-  plate.width = 720; plate.height = 1052;
   const pigment = plate.getContext('2d');
-  LagoonScene.paintWater(pigment, plate.width, plate.height);
-  const wash = new Image();
-  wash.src = new URL('assets/water-wash.jpg', document.baseURI).href;
-  const washReady = wash.decode().then(() => {
-    LagoonScene.paintWater(pigment, plate.width, plate.height, wash);
-    if (!gpu) refresh();
-  }, () => {});
-  const clearings = surface.querySelector('.water-clearings');
-  const motionButton = sky.querySelector('.water-motion');
+  const painting = picture.getContext('2d');
+  const title = sky.querySelector('.sky-title');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const svgs = spots.map(s => sky.querySelector(`.star[data-id="${s.id}"] svg`));
-  const patches = spots.map(() => {
-    const pool = document.createElement('div');
-    pool.className = 'water-clearing'; pool.hidden = true; clearings.append(pool);
-    return pool;
-  });
-  const waves = lagoonWaves();
-  const paintFallback = bg && lagoonCanvas(bg, shade, plate, waves);
+  let waves, paintFallback, artReady = false;
+  let trails;
   const step = 1 / 120;
-  const fall = .30;
-  const dipHalf = .76;
+  const prelude = 2;
+  const fall = .38;
   const clamp = (n, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, n));
   const smooth = n => (n = clamp(n), n * n * (3 - 2 * n));
-  const lerp = (a, b, n) => a + (b - a) * n;
-  let w = 1, h = 1, ar = 1.462, points = [], marks = spots.map(() => false);
-  let gpu = null, paused = false, visible = true, frame = 0, last = 0, time = .43;
-  let phase = null, splashes = [], force = [], nextDrop = 1.33, nextKiss = 7.5, carry = 0, simTime = time;
-  let pointer = null, lastWake = 0, touched = false;
-  const isStill = () => paused || reduced.matches;
+  let w = 1, h = 1, ar = 1, titleBounds, points = [], marks = spots.map(() => false);
+  let skyCenter = [.5,.5];
+  let gpu = null, visible = true, frame = 0, last = 0, time = .43;
+  let phase = null, splashes = [], force = [], carry = 0, simTime = time;
+  let pointer = null, lastWake = 0;
+  let inkBlend = 0;
+  const isStill = () => reduced.matches;
   const complete = () => marks.length > 0 && marks.every(Boolean);
-  function radius(i) { return [.49, .46, .485][i] ?? .47; }
+  function radius(i) { return ([.53, .44, .48][i] ?? .47) * Math.min(w, h * 1.18) / w; }
+  function paintPlates() {
+    const scale = Math.min(1.5, devicePixelRatio || 1, 1440 / Math.max(w, h));
+    const pw = Math.max(1, Math.round(w * scale)), ph = Math.max(1, Math.round(h * scale));
+    plate.width = picture.width = pw; plate.height = picture.height = ph;
+    artReady = !!art.naturalWidth;
+    // The revealed illustration keeps its original framing.
+    const width = Math.min(w, h * 1200 / 1754), height = width * 1754 / 1200;
+    const rect = [(w - width)/2, (h - height)/2, width, height].map((v,i) => v * (i % 2 ? ph/h : pw/w));
+    LagoonScene.paintWater(pigment, pw, ph, skyCenter, wash);
+    if (artReady) {
+      LagoonScene.paintPicture(painting, art, pw, ph, rect);
+      picture.hidden = false;
+    }
+    if (artReady) gpu?.upload(plate, picture);
+  }
   function measure() {
     const b = sky.getBoundingClientRect();
+    if (w === b.width && h === b.height && points.length) return;
     w = b.width || 1; h = b.height || 1; ar = h / w;
+    const tr = title.getBoundingClientRect();
+    titleBounds = [tr.left-b.left, tr.top-b.top, tr.right-b.left, tr.bottom-b.top];
+    const cells = Math.min(180 / Math.max(w, h), Math.sqrt(16000 / (w * h)));
+    const nx = Math.max(28, Math.round(w * cells)), ny = Math.max(28, Math.round(h * cells));
+    if (!waves || waves.nx !== nx || waves.ny !== ny) {
+      waves = lagoonWaves(nx, ny);
+      paintFallback = bg && lagoonCanvas(bg, shade, waves, plate);
+      gpu?.resize(waves);
+      quiet();
+    }
     points = svgs.map((svg, i) => {
       const r = svg?.getBoundingClientRect();
-      return r?.width ? [(r.left + r.width / 2 - b.left) / w, (r.top + r.height / 2 - b.top) / h] : [spots[i].x / 100, spots[i].y / 100];
+      return r?.width ? [(r.left + r.width / 2 - b.left) / w, (r.top + r.height / 2 - b.top) / h] : [spots[i].sky[0] / 100, spots[i].sky[1] / 100];
     });
-    const dpr = Math.min(devicePixelRatio || 1, 1.5);
+    // The light and the rotation share the centroid of the actual, responsive star positions.
+    if (points.length) skyCenter = [0, 1].map(axis => points.reduce((sum, point) => sum + point[axis], 0) / points.length);
+    trails = overlay ? LagoonScene.makeStarTrails(w, h, skyCenter) : null;
+    const dpr = Math.min(devicePixelRatio || 1, 1.5, 1440 / Math.max(w,h));
     for (const c of [canvas, bed, shade, film]) {
       const scale = c === film ? Math.min(dpr, 1.12) : dpr;
-      c.width = Math.round(w * scale); c.height = Math.round(h * scale);
+      c.width = Math.max(1, Math.round(w * scale)); c.height = Math.max(1, Math.round(h * scale));
     }
     overlay?.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
     bg?.setTransform(bed.width / w, 0, 0, bed.height / h, 0, 0);
+    paintPlates();
     refresh();
   }
   function push(x, y, amplitude, size, delay = 0, direction) {
@@ -129,6 +148,12 @@ function createWaterSurface(sky, spots) {
   function quiet() {
     waves.clear(); splashes = []; force = []; carry = 0; simTime = time;
   }
+  function ignite() {
+    if (!phase || phase.ignited) return false;
+    phase.ignited = true;
+    phase.onIgnite();
+    return true;
+  }
   function poolState(progress, finale) {
     return points.map(([x, y], i) => {
       if (!marks[i]) return [x, y, -1];
@@ -140,65 +165,31 @@ function createWaterSurface(sky, spots) {
       return [x, y, radius(i)];
     });
   }
-  function fallbackPools(poolData, exposure, finish) {
-    patches.forEach((el, i) => {
-      const [x, y, r] = poolData[i];
-      el.hidden = r <= 0;
-      if (!el.hidden) {
-        el.style.cssText = `--cx:${x*100}%;--cy:${y*100}%;--inner:${Math.max(0,r-.21)*w}px;--outer:${r*w}px;opacity:${exposure * smooth(r/.12)}`;
-      }
-    });
-    surface.style.setProperty('--open', finish);
-  }
-  function clearAt(x, y, poolData) {
-    return poolData.reduce((max, [px, py, r]) => Math.max(max, smooth((r - Math.hypot(px - x, (py - y) * ar)) / .20)), 0);
-  }
-  function flight(i) {
-    const pose = LagoonScene.flight(i, time);
-    if (i === 1) {
-      const along = clamp((time - nextKiss + dipHalf) / (2 * dipHalf));
-      const dip = Math.sin(Math.PI * along) ** 2;
-      pose.y += .025 * dip;
-      pose.roll += .095 * dip;
-    }
-    return pose;
-  }
-  function raindrop() {
-    return {x: .16 + .68 * (.5 + .5 * Math.sin(nextDrop * 3.82)),
-            y: .34 + .46 * (.5 + .5 * Math.cos(nextDrop * 1.11))};
-  }
   function draw(now, dt = 0) {
     const finale = complete();
     const age = phase ? (now - phase.born) / 1000 : 0;
-    const progress = phase ? clamp((age - fall) / phase.duration) : 1;
-    const finished = finale && (!phase || progress >= 1);
+    const landed = age >= prelude && ignite();
+    const progress = phase ? clamp((age - prelude) / phase.duration) : 1;
+    const finished = finale && progress >= 1 && artReady;
+    const finish = finale ? smooth((progress - .73) / .27) : 0;
+    // Dissolve the light and dark ink together on the same timeline as the last ripple.
+    const ink = finale && artReady ? smooth(progress) * 100 : 0;
+    if (ink !== inkBlend) {
+      inkBlend = ink;
+      sky.style.setProperty('--ink-reveal', ink.toFixed(2) + '%');
+      sky.classList.toggle('sky--dissolving', ink > 0 && ink < 100);
+    }
     surface.hidden = finished;
-    if (sky.classList.contains('water-complete') !== finished) sky.classList.toggle('water-complete', finished);
-    motionButton.hidden = finished || reduced.matches;
+    sky.classList.toggle('sky--revealed', finished);
     if (finished) { phase = null; quiet(); return false; }
     if (!isStill()) {
       time += dt;
-      if (phase && !phase.landed && age >= fall) {
-        phase.landed = true;
+      if (landed) {
         const [x, y] = points[phase.index];
         land(x, y, finale ? 1.57 : 1.25, true);
         if (finale) points.forEach(([px, py], i) => {
           if (i !== phase.index) land(px, py, .49, false, .34 + .075 * i);
         });
-      }
-      if (!phase && time > nextDrop) {
-        const {x, y} = raindrop();
-        land(x, y, .48 + .11 * Math.sin(time), true);
-        nextDrop = time + 3.4 + 1.7 * (.5 + .5 * Math.sin(time));
-      }
-      if (!phase && !touched && time >= nextKiss) {
-        touched = true;
-        const {x, y} = flight(1);
-        if (clearAt(x, y, poolState(1, false)) < .68) land(x, y + .012, .25);
-      }
-      if (time > nextKiss + dipHalf) {
-        nextKiss = time + 12;
-        touched = false;
       }
       carry += dt;
       while (carry >= step) {
@@ -211,41 +202,20 @@ function createWaterSurface(sky, spots) {
         waves.step(); carry -= step; simTime += step;
       }
     }
-    const poolData = poolState(progress, finale);
-    const count = marks.filter(Boolean).length;
-    const levels = [0, .73, .91, 1];
-    const exposure = phase ? lerp(levels[count - 1], levels[count], smooth(progress * 2.2)) : levels[count];
-    const finish = finale ? smooth((progress - .69) / .31) : 0;
+    const pools = poolState(progress, finale);
     waves.pack();
     if (gpu) {
-      gpu.draw(poolData, ar, exposure, finish);
+      gpu.draw(waves, pools, ar, finish);
     } else {
-      paintFallback?.(w, h, finish);
-      fallbackPools(poolData, exposure, finish);
+      paintFallback?.(w, h, pools, artReady ? finish : 0, artReady);
     }
     if (overlay) {
       splashes = splashes.filter(e => time - e.born < .41);
       overlay.clearRect(0, 0, w, h);
-      if (!isStill()) splashes.forEach(e => LagoonScene.splash(overlay, w, h, e, time, 1 - finish));
-      if (phase && age < fall) {
-        LagoonScene.fallingDrop(overlay, w, h, ...points[phase.index], clamp(age / fall), 1, true);
-      } else if (!phase && !isStill() && nextDrop - time < .51) {
-        const {x, y} = raindrop();
-        LagoonScene.fallingDrop(overlay, w, h, x, y, clamp(1 - (nextDrop - time) / .51), .86, false);
-      }
-      for (let i = 2; i >= 0; i--) {
-        let pose = flight(i);
-        let alpha = [1, .84, .76][i] * (1 - finish) * (1 - .85 * clearAt(pose.x, pose.y, poolData));
-        // The last live butterfly meets the one painted into the original art.
-        if (finale && i === 0) {
-          const home = smooth((progress - .03) / .95), start = phase.home;
-          pose = {x: lerp(start.x, .298, home) + .039 * Math.sin(Math.PI * home), y: lerp(start.y, .206, home) - .049 * Math.sin(Math.PI * home),
-            roll: lerp(start.roll, -.32, home), scale: lerp(1, .9, home)};
-          alpha = 1 - smooth((progress - .82) / .18);
-        }
-        if (alpha <= .008) continue;
-        LagoonScene.butterfly(overlay, w, h, pose, i, time, alpha * .11, true);
-        LagoonScene.butterfly(overlay, w, h, pose, i, time, alpha, false);
+      LagoonScene.paintStarTrails(overlay, trails, w, h, time, 1 - finish, pools, titleBounds);
+      if (!isStill()) splashes.forEach(e => LagoonScene.splash(overlay, w, h, e, time, .80));
+      if (phase && age >= prelude - fall && age < prelude) {
+        LagoonScene.fallingDrop(overlay, w, h, ...points[phase.index], (age - prelude + fall) / fall, 1, true);
       }
     }
     if (progress >= 1) phase = null;
@@ -264,19 +234,27 @@ function createWaterSurface(sky, spots) {
   }
   function settle() {
     if (!phase) return;
+    ignite();
     phase = null;
     refresh();
   }
-  function sync(starsState, id) {
+  function sync(starsState, id, onIgnite) {
     marks = spots.map(s => !!starsState[s.id]);
     const index = spots.findIndex(s => s.id === id);
-    if (index < 0) { quiet(); nextDrop = time + .90; }
+    if (index < 0 || isStill()) {
+      phase = null;
+      quiet();
+      onIgnite?.();
+      refresh();
+      return {reveal: 420, hold: 0};
+    }
     const finale = complete();
-    const duration = finale ? 2.02 : 1.43;
-    phase = index < 0 || isStill() ? null : {index, duration, born: performance.now(), home: LagoonScene.flight(0, time), landed: false};
-    if (phase) nextDrop = Math.max(nextDrop, time + duration + fall + .77);
+    const duration = finale ? 2.65 : 1.85;
+    phase = {index, duration, born: performance.now(), ignited: false, onIgnite};
+    // A soft first ripple crosses the water while the star is still unlit.
+    land(...points[index], .76);
     refresh();
-    return isStill() ? {reveal: 420, hold: 0} : {reveal: (duration + fall) * 1000, hold: finale ? 950 : 200};
+    return {reveal: (prelude + duration) * 1000, hold: finale ? 680 : 360};
   }
   function disturb(clientX, clientY, pressure, direction) {
     const r = sky.getBoundingClientRect();
@@ -305,15 +283,16 @@ function createWaterSurface(sky, spots) {
   });
   for (const type of ['pointercancel', 'pointerup', 'pointerleave']) sky.addEventListener(type, () => { pointer = null; });
   function motionChanged() {
-    if (isStill()) { pointer = null; phase = null; quiet(); }
-    motionButton.setAttribute('aria-pressed', String(paused));
-    motionButton.title = paused ? '播放水面动效' : '暂停水面动效';
+    if (isStill()) { pointer = null; ignite(); phase = null; quiet(); }
     refresh();
   }
-  motionButton.onclick = () => { paused = !paused; motionChanged(); };
-  motionButton.setAttribute('aria-pressed', 'false');
   reduced.addEventListener?.('change', motionChanged);
   document.addEventListener('visibilitychange', refresh);
+  const repaint = () => { paintPlates(); refresh(); };
+  art.addEventListener('load', repaint);
+  wash.addEventListener('load', repaint);
+  art.src = artworkSrc;
+  wash.src = 'assets/star-watercolor.webp';
   measure();
   if ('ResizeObserver' in window) new ResizeObserver(measure).observe(sky);
   else window.addEventListener('resize', measure);
@@ -321,14 +300,15 @@ function createWaterSurface(sky, spots) {
     visible = entry.isIntersecting; refresh();
   }).observe(sky);
 
-  function useFallback() { gpu = null; film.hidden = true; clearings.hidden = false; bed.hidden = false; shade.hidden = false; refresh(); }
+  function useFallback() { gpu = null; film.hidden = true; bed.hidden = false; shade.hidden = false; refresh(); }
   async function prepare() {
     if (location.protocol === 'file:' || spots.length !== 3) return;
     try {
-      await Promise.all([art.decode(), washReady]);
-      gpu = lagoonOptics(film, art, plate, waves);
+      await art.decode();
+      paintPlates();
+      gpu = lagoonOptics(film, plate, picture, waves);
       if (!gpu) return;
-      bed.hidden = true; shade.hidden = true; clearings.hidden = true; film.hidden = false; refresh();
+      bed.hidden = true; shade.hidden = true; film.hidden = false; refresh();
     } catch (error) { console.warn('Water optics unavailable; using canvas.', error); useFallback(); }
   }
   film.addEventListener('webglcontextlost', e => { e.preventDefault(); useFallback(); });
@@ -337,24 +317,40 @@ function createWaterSurface(sky, spots) {
   return {sync, settle};
 }
 
-// Canvas keeps the same moving slopes when WebGL is unavailable. The clearings
-// stay in CSS so an index.html file opened directly can still use the painting.
-function lagoonCanvas(ctx, shade, plate, waves) {
+// Without WebGL, erase the fogged image locally and draw wave light above it.
+function lagoonCanvas(ctx, shade, waves, plate) {
   const light = document.createElement('canvas');
   light.width = waves.nx; light.height = waves.ny;
   const low = light.getContext('2d');
   const target = shade.getContext('2d');
   if (!low || !target) return null;
   const colors = low.createImageData(waves.nx, waves.ny);
-  return (w, h, finish) => {
+  return (w, h, pools, finish, showArt) => {
+    ctx.clearRect(0, 0, w, h);
+    ctx.globalAlpha = 1 - finish;
     ctx.drawImage(plate, 0, 0, w, h);
+    ctx.globalAlpha = 1;
+    if (showArt) {
+      ctx.globalCompositeOperation = 'destination-out';
+      for (const [x,y,r] of pools) {
+        if (r <= 0) continue;
+        const px=x*w, py=y*h, radius=r*w;
+        const feather = Math.min(.215, Math.max(.063, r*.75));
+        const mask=ctx.createRadialGradient(px, py, Math.max(0,r-feather)*w, px, py, radius);
+        mask.addColorStop(0, 'rgba(0,0,0,' + Math.min(1,r/.14) + ')');
+        mask.addColorStop(1, 'transparent');
+        ctx.fillStyle=mask;
+        ctx.fillRect(px-radius,py-radius,2*radius,2*radius);
+      }
+      ctx.globalCompositeOperation = 'source-over';
+    }
     for (let i = 0; i < waves.pixels.length; i += 4) {
       const x = (waves.pixels[i]-128)/170, y = (waves.pixels[i+1]-128)/170, curve = (waves.pixels[i+2]-128)/170;
       const light = (-.43 * x - .90 * y) * 2.6 - curve * 1.48;
       colors.data[i] = light > 0 ? 247 : 50;
       colors.data[i+1] = light > 0 ? 253 : 105;
       colors.data[i+2] = light > 0 ? 255 : 160;
-      colors.data[i+3] = 255 * Math.min(light > 0 ? .52 : .37, Math.abs(light) * (light > 0 ? .89 : .66)) * (1 - finish);
+      colors.data[i+3] = 255 * Math.min(light > 0 ? .52 : .37, Math.abs(light) * (light > 0 ? .96 : .66)) * (1 - finish);
     }
     low.putImageData(colors, 0, 0);
     target.clearRect(0, 0, shade.width, shade.height);
@@ -362,21 +358,21 @@ function lagoonCanvas(ctx, shade, plate, waves) {
   };
 }
 
-function lagoonOptics(canvas, art, plate, waves) {
+function lagoonOptics(canvas, plate, artwork, waves) {
   const gl = canvas.getContext('webgl', {alpha: false, depth: false, stencil: false, antialias: false});
   if (!gl) return null;
   const vertex = 'attribute vec2 xy; varying vec2 uv; void main(){uv=vec2(xy.x*.5+.5,.5-xy.y*.5); gl_Position=vec4(xy,0.,1.);}';
   const fragment = `
     precision mediump float;
     varying vec2 uv;
-    uniform sampler2D painting, displacement, reflection;
+    uniform sampler2D reflection, displacement, artwork;
     uniform vec3 pools[3];
-    uniform float aspect, exposure, finish;
+    uniform float aspect, finish;
 
     void main() {
       vec4 wave = (texture2D(displacement, uv) * 255. - 128.) / 170.;
       vec2 ratio = vec2(1., aspect);
-      vec2 warp = clamp(wave.xy * .106, vec2(-.032), vec2(.032)) / ratio;
+      vec2 warp = clamp(wave.xy * .112, vec2(-.034), vec2(.034));
       vec2 displaced = uv + warp;
       vec3 color = texture2D(reflection, displaced).rgb;
 
@@ -391,14 +387,12 @@ function lagoonOptics(canvas, art, plate, waves) {
         float opening = smoothstep(-.018, feather, pool.z-edge) * smoothstep(.01,.14,pool.z);
         show = max(show, opening);
       }
-      vec3 ink = texture2D(painting, displaced).rgb;
-      color = mix(color, ink, show * exposure);
+      color = mix(color, texture2D(artwork, displaced).rgb, show);
       // One light across the surface: a bright shoulder above a shaded slope.
       float strike = dot(wave.xy,vec2(-.43,-.90)) * 2.6 - wave.z * 1.48;
       color = mix(color, vec3(.196,.412,.627), min(.37,max(0.,-strike)*.66));
       color = mix(color, vec3(.969,.992,1.), min(.52,max(0.,strike)*.89));
-      color = mix(color, texture2D(painting,uv).rgb,finish);
-      gl_FragColor = vec4(color,1.);
+      gl_FragColor = vec4(mix(color, texture2D(artwork,uv).rgb, finish),1.);
     }`;
   function shader(kind, source) {
     const s = gl.createShader(kind);
@@ -418,25 +412,35 @@ function lagoonOptics(canvas, art, plate, waves) {
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,3,-1,-1,3]), gl.STATIC_DRAW);
   const a = gl.getAttribLocation(program, 'xy');
   gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
-  const u = Object.fromEntries(['painting','displacement','reflection','aspect','exposure','finish','pools[0]']
+  const u = Object.fromEntries(['reflection','displacement','artwork','aspect','finish','pools[0]']
     .map(name => [name, gl.getUniformLocation(program, name)]));
-  for (const [i, name] of ['painting','displacement','reflection'].entries()) {
+  for (const [i, name] of ['reflection','displacement','artwork'].entries()) {
     gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.uniform1i(u[name], i);
-    if (i === 1) gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,waves.nx,waves.ny,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
-    else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,i === 0 ? art : plate);
   }
+  function upload(wash, picture) {
+    for (const [unit, img] of [[0, wash], [2, picture]]) {
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
+    }
+  }
+  function resize(field) {
+    gl.activeTexture(gl.TEXTURE1);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,field.nx,field.ny,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+  }
+  upload(plate, artwork);
+  resize(waves);
   const packed = new Float32Array(9);
-  return {draw(pools, aspect, exposure, finish) {
+  return {upload, resize, draw(field, pools, aspect, finish) {
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.activeTexture(gl.TEXTURE1);
-    gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,waves.nx,waves.ny,gl.RGBA,gl.UNSIGNED_BYTE,waves.pixels);
+    gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,field.nx,field.ny,gl.RGBA,gl.UNSIGNED_BYTE,field.pixels);
     pools.forEach((p,i) => packed.set(p,i*3)); gl.uniform3fv(u['pools[0]'],packed);
-    gl.uniform1f(u.aspect,aspect); gl.uniform1f(u.exposure,exposure); gl.uniform1f(u.finish,finish);
+    gl.uniform1f(u.aspect,aspect); gl.uniform1f(u.finish,finish);
     gl.drawArrays(gl.TRIANGLES,0,3);
   }};
 }

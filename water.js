@@ -11,7 +11,7 @@ function createWaterSurface(sky,spots,layered) {
     {at:1.12, strength:1.02},
     {at:2.12, strength:1.22},
   ];
-  let points, drizzle, order=[], phase=null, frame=0, last=0, time=0, paused=false, finished=false;
+  let points, order=[], phase=null, frame=0, last=0, time=0, paused=false, finished=false;
   let lastWake=0, pointer=null, previousSize, waving=false;
 
   function measure() {
@@ -30,9 +30,7 @@ function createWaterSurface(sky,spots,layered) {
     stage.style.setProperty('--sheet',width+'px');
     points=stars.map(star=>[s.left-b.left+star.offsetLeft+star.offsetWidth/2,
       s.top-b.top+star.offsetTop+star.offsetHeight/2]);
-    const box={x,y,width,height};
-    drizzle=createDrizzle(w,h,box,points);
-    ripple.resize(w,h,points,dpr,box);
+    ripple.resize(w,h,points,dpr,{x,y,width,height});
     refresh();
   }
   function ignite() {
@@ -56,10 +54,6 @@ function createWaterSurface(sky,spots,layered) {
       ripple.drop(...ripple.target(order.length-1,phase.index),order.length===spots.length ? 1.25 : .71);
     }
     finished=ripple.reveal(ctx,order,phase,age,delay,time);
-    if(!reduced.matches && (!order.length || (phase && order.length===1))) {
-      const fade=phase ? Math.min(1,Math.max(0,(age-delay+.58)/.88)) : 0;
-      drizzle(ctx,time,1-fade*fade*(3-2*fade));
-    }
     const opening=ripple.ready() && order.length===spots.length && phase && age>delay+phase.duration*.6;
     sky.classList.toggle('sky--revealed',!!(opening || finished));
     document.body.classList.toggle('night',!(opening || finished));

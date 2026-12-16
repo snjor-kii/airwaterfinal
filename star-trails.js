@@ -78,31 +78,14 @@ const StarTrails = (() => {
   function create(w,h,box,previous) {
     const cx=w*.5, cy=box.y+box.height*.462;
     const trails=makeStarTrails(w,h,cx,cy,previous?.texture);
-    const scale=Math.max(.78,Math.min(1.23,box.width/390));
-    const draw=(ctx,time,opacity,rippleFade)=>{
-      if(opacity<=0) return;
-      // Both layers share a centre and rotation. Only the ripple radii expand.
+    const draw=(ctx,time,opacity)=>{
+      if(!trails || opacity<=0) return;
+      const {sky,outer}=trails;
       ctx.save();
       ctx.translate(cx,cy);
       ctx.rotate(time*.053);
-      if(trails) {
-        const {sky,outer}=trails;
-        ctx.globalAlpha=opacity*.94;
-        ctx.drawImage(sky,-outer,-outer,outer*2,outer*2);
-      }
-      ctx.strokeStyle='#ddf9ff';
-      for(let i=0;i<3;i++) {
-        const p=(time*.235+i/3)%1, r=scale*(2+79*p);
-        const a=i*2.74;
-        ctx.lineWidth=.62+.62*(1-p);
-        ctx.globalAlpha=opacity*(1-rippleFade)*.56*sin(PI*p)**1.6;
-        ctx.beginPath();
-        ctx.arc(0,0,r,a,a+3.1);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(0,0,r+3*scale,a+3.6,a+5.83);
-        ctx.stroke();
-      }
+      ctx.globalAlpha=opacity*.94;
+      ctx.drawImage(sky,-outer,-outer,outer*2,outer*2);
       ctx.restore();
     };
     draw.texture=trails?.sky;

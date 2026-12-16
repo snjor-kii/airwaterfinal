@@ -226,14 +226,8 @@ function createRipple(sky, layered, refresh) {
       return true;
     }
     ctx.drawImage(paper.base,0,0,w,h);
-    // Fade the central rings as the water gives way to the painting.
-    const destination=order.includes(0) ? 1 : order.length ? .68 : 0;
-    const start=order.length===1 ? 0 : phase?.index===0 ? .68 : destination;
-    // Keep the rings visible through the last pulse.
-    const lastPulse=phase ? phase.pulses[phase.pulses.length-1].at : 0;
-    const rippleFade=phase ? start+(destination-start)*smooth((age-lastPulse)/(delay-lastPulse+phase.duration*.6)) : destination;
     const power=final && ready() ? 1-progress : 1;
-    starlight(ctx,t,power,rippleFade);
+    starlight(ctx,t,power);
     if (phase) drawWaveFronts(ctx,phase,age);
     if (ready() && order.length) {
       if (layered) {

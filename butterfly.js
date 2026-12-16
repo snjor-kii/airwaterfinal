@@ -50,13 +50,17 @@ const BlueButterfly = (() => {
     for(const [x,y,r] of margins[rear?1:0]) dot(ctx,x,y,r);
     // The reflected light shifts across the veins as each wing tilts.
     const glint=ctx.createLinearGradient(0,0,78,rear?26:-38);
-    glint.addColorStop(0,'#26206432');
-    glint.addColorStop(.23+.42*light,'#cdfbff48');
-    glint.addColorStop(1,'#22226b20');
+    const band=.27+.36*light;
+    const sheen=(rear ? .15 : .23)*cos(angle)*cos(angle);
+    glint.addColorStop(0,'#26206423');
+    glint.addColorStop(band-.22,'#c5eaff00');
+    glint.addColorStop(band,`rgba(211,241,255,${sheen})`);
+    glint.addColorStop(band+.25,'#c5eaff00');
+    glint.addColorStop(1,'#22226b18');
     ctx.fillStyle=glint;
     ctx.fill(outline);
     ctx.restore();
-    ctx.lineWidth=1.28;ctx.strokeStyle=rear?'#d7dcffd9':'#e2faffe8';
+    ctx.lineWidth=1.2;ctx.strokeStyle=rear?'#d7dcffad':'#e2faffcf';
     ctx.stroke(outline);
     ctx.restore();
   }
@@ -84,12 +88,6 @@ const BlueButterfly = (() => {
     ctx.translate(bx,by);
     ctx.scale(u,u);
     ctx.rotate(.26+.047*sin(time*.71)-.94*soaring-.25*travel);
-    const g=ctx.createRadialGradient(0,-2,0,0,-2,127);
-    g.addColorStop(0,'#e3fdffc9');
-    g.addColorStop(.4,'#89f4ff6e');
-    g.addColorStop(1,'#64e7ff00');
-    ctx.fillStyle=g;
-    ctx.fillRect(-128,-130,256,256);
     ctx.lineJoin='round';ctx.lineCap='round';
     const tilt=.24+.05*sin(time*.97);
     for(const side of [1,-1]) {

@@ -88,9 +88,9 @@
       <defs>
         <radialGradient id="skyStarHalo">
           <stop stop-color="#ecfdff" stop-opacity="1"/>
-          <stop offset=".21" stop-color="#b7edff" stop-opacity=".96"/>
-          <stop offset=".44" stop-color="#5abffe" stop-opacity=".76"/>
-          <stop offset=".7" stop-color="#4aacf9" stop-opacity=".37"/>
+          <stop offset=".22" stop-color="#ccf5ff" stop-opacity=".96"/>
+          <stop offset=".46" stop-color="#70ceff" stop-opacity=".68"/>
+          <stop offset=".72" stop-color="#4aacf9" stop-opacity=".26"/>
           <stop offset="1" stop-color="#78d1ff" stop-opacity="0"/>
         </radialGradient>
         <radialGradient id="skyStarCore">
@@ -105,8 +105,7 @@
     return `<button class="star" type="button" data-id="${esc(s.id)}" style="--x:${x}%;--y:${y}%;--wide-x:${wx}%;--wide-y:${wy}%">
       <svg viewBox="-28 -28 56 56" aria-hidden="true">
         <g class="halo">
-          <circle r="39" fill="url(#skyStarHalo)"/>
-          <path d="M-27 0H27M0-29V29" fill="none" stroke="white" stroke-width=".6" opacity=".84"/>
+          <circle r="42" fill="url(#skyStarHalo)"/>
           <circle class="flash" r="21" fill="none" stroke="#effcff" stroke-width="1.25"/>
         </g>
         <ellipse rx="26" ry="6.5" cy="8" class="water-ring"/>

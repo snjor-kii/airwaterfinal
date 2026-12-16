@@ -103,7 +103,7 @@ button:active,a:active{transform:scale(.95);opacity:.7}
 .hint{font:12px/1.7 var(--ui);letter-spacing:.07em;color:#436682}
 #litName{font-size:17px;font-weight:500;color:var(--ink)}
 .lit-eyebrow{font-size:13px;color:#33678f;letter-spacing:.15em}
-#litName:after{content:"";display:inline-block;background:#6b96b2;width:24px;height:1px;margin:0 12px;vertical-align:middle}
+#litEyebrow:not(:empty):before{content:"";display:inline-block;background:#6b96b2;width:24px;height:1px;margin:0 12px;vertical-align:middle}
 .text-action,.btn,.done-message,.id-anon{display:inline-flex;align-items:center;justify-content:center;gap:10px;letter-spacing:.15em;font-size:15px;font-weight:600;color:#1b537d;position:relative}
 .text-action:after,.lit-btn:after{content:"";width:32px;height:6px;transform:skewX(42deg) translateY(-2px);border:solid currentColor;border-width:0 1px 1px 0;transition:width .3s}
 .text-action:hover:after,.lit-btn:hover:after{width:42px}
@@ -194,7 +194,7 @@ button:active,a:active{transform:scale(.95);opacity:.7}
   .station{font-size:12px}
   .sky-progress{gap:7px}.lit-eyebrow{font-size:12px}
   .text-action{font-size:13px}.text-action:after{width:19px}
-  #litName:after{width:10px;margin:0 4px}
+  #litEyebrow:not(:empty):before{width:10px;margin:0 4px}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 
@@ -219,6 +219,6 @@ button:active,a:active{transform:scale(.95);opacity:.7}
 .sky:not(.sky--revealed) .water-ring{stroke:#e0fbff}
 .sky:not(.sky--revealed) .star:not(.lit) .core{stroke:#f0faff;fill:#daf3ff45;filter:drop-shadow(0 0 4px #d7efff80)}
 .sky:not(.sky--revealed) .lit .station{color:#123e68;text-shadow:0 1px 2px white,0 0 6px white,0 0 10px white}
-.sky:not(.sky--revealed) #litName:after{background:currentColor}
+.sky:not(.sky--revealed) #litEyebrow:not(:empty):before{background:currentColor}
 body.night .demo{color:#edf8ff;--line:#cbeaff57}
 body.night .demo>span:first-child{color:#d2e8f8}

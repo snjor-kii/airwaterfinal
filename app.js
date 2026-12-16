@@ -302,9 +302,10 @@
   let rankReq = Promise.resolve();
   function showLit(spot, done, replay = false) {
     const position = water.orderOf(spot.id);
+    const complete = done && (!replay || position === SPOTS.length);
     renderProgress();
-    $('#litName').textContent = spot.name;
-    $('#litEyebrow').textContent = tpl(T.litModal.eyebrow,{count:position,total:SPOTS.length});
+    $('#litName').textContent = complete ? T.litModal.complete : spot.name;
+    $('#litEyebrow').textContent = complete ? '' : tpl(T.litModal.eyebrow,{count:position,total:SPOTS.length});
     $('#litNext').textContent = done
       ? (state.name === undefined ? T.litModal.finish : T.sky.viewResult)
       : replay ? T.guide.close : T.litModal.next;

@@ -39,6 +39,7 @@ window.airstarPreviewContent = {
 
   "litModal": {
     "eyebrow": "第 {count} 颗星 · 已点亮",
+    "complete": "集齐三颗星",
     "next": "去下一站",
     "finish": "生成纪念海报"
   },

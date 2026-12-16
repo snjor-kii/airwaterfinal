@@ -177,6 +177,9 @@
   document.addEventListener('visibilitychange', recoverArtwork);
   loadArtwork();
   let arrivalTimer, rankGeneration = 0;
+  function posterAction() {
+    return state.name === undefined ? T.litModal.finish : T.sky.viewResult;
+  }
   function renderProgress(showResult = true) {
     const n = litCount();
     $('#count').innerHTML = tplHtml(T.sky.count, { n: `<b>${n}</b>`, total: SPOTS.length });
@@ -188,6 +191,7 @@
     });
     $('#progressStars').innerHTML = SPOTS.map(s =>
       `<svg viewBox="-20 -20 40 40" class="${state.stars[s.id] ? 'on' : ''}" focusable="false"><path d="${STAR}"/></svg>`).join('');
+    $('#viewResult span').textContent = posterAction();
     $('#viewResult').hidden = n < SPOTS.length || !showResult;
     $('#hint').hidden = DEMO || !$('#viewResult').hidden;
     document.querySelectorAll('#demo [data-spot]').forEach(b => {
@@ -304,10 +308,11 @@
     const position = water.orderOf(spot.id);
     const complete = done && (!replay || position === SPOTS.length);
     renderProgress();
-    $('#litName').textContent = complete ? T.litModal.complete : spot.name;
-    $('#litEyebrow').textContent = complete ? '' : tpl(T.litModal.eyebrow,{count:position,total:SPOTS.length});
+    if (complete) return hideLit(); // Show the live progress row and its poster button.
+    $('#litName').textContent = spot.name;
+    $('#litEyebrow').textContent = tpl(T.litModal.eyebrow,{count:position,total:SPOTS.length});
     $('#litNext').textContent = done
-      ? (state.name === undefined ? T.litModal.finish : T.sky.viewResult)
+      ? posterAction()
       : replay ? T.guide.close : T.litModal.next;
     $('#lit').dataset.done = done ? '1' : '';
     $('#homeNote').hidden = true;
@@ -349,6 +354,7 @@
   }
   function setId(name) {
     state.name = name; save(); releasePoster();
+    $('#viewResult span').textContent = posterAction();
     dialog($('#idm'),false);
     idDone?.(true); idDone = null;
   }

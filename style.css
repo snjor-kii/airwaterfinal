@@ -164,8 +164,8 @@ button:active,a:active{transform:scale(.95);opacity:.7}
 .done-save[aria-disabled=true]{opacity:.45;pointer-events:none}
 .done-save:after{content:"";position:absolute;right:0;top:27%;height:46%;width:1px;background:var(--line)}
 .done-hint{grid-column:1/-1;font:12px/1.7 var(--ui);color:#436682;margin-top:5px;letter-spacing:.05em}
-.done-hint span{display:inline-block}
-.done-hint span+span:before{content:"·";margin:0 .55em}
+.done-hint span{display:block}
+.done-hint span+span{color:var(--ink);font-weight:500}
 .done.is-wechat .done-message{grid-column:1/-1}
 .done.is-wechat .done-hint{grid-row:1;font-size:clamp(12px,3.5vw,14px);color:var(--ink)}
 .has-result .toast{bottom:calc(10px + env(safe-area-inset-bottom))}

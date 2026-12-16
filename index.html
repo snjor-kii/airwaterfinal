@@ -3,54 +3,68 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#011c51">
+<meta name="theme-color" content="#082f66">
 <meta name="page-type" content="software">
 <meta name="site-kind" content="gaming">
 <meta name="description" content="沿着三个线下应援点，点亮三颗星。" data-t-attr="content:page.description">
 <meta property="og:title" content="空气罐头 · 线下应援集星">
 <meta property="og:description" content="沿着三个线下应援点，点亮三颗星。">
-<meta property="og:image" content="assets/blue-vortex.webp">
+<meta property="og:image" content="assets/illustration-revealed.webp">
 <meta name="twitter:card" content="summary_large_image">
 <title data-t="page.title">空气罐头 · 线下应援集星</title>
 <link rel="preload" as="font" href="assets/fonts/airstar-noto-serif-sc.woff2" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=blue-sweeps1">
+<link rel="stylesheet" href="style.css?v=ria13">
 </head>
 <body>
 <main class="page">
   <section class="sky hero" id="sky" aria-labelledby="skyTitle" data-enter>
-    <div class="wrap sky-layout">
-      <canvas class="sky-picture" aria-hidden="true" hidden></canvas>
-      <div class="water-surface" aria-hidden="true" data-visual>
-        <canvas class="water-bed"></canvas>
-        <canvas class="water-shade"></canvas>
-        <canvas class="water-film" hidden></canvas>
-        <canvas class="water-over"></canvas>
-      </div>
-      <header class="sky-head">
-        <span class="sky-rule" aria-hidden="true"></span>
-        <p><span data-t="sky.headerLead">太热爱杭州站</span><span class="sky-separator">/</span><span data-t="sky.headerTrail">艾热AIR个人应援集星</span></p>
-      </header>
-      <h1 class="sky-title" id="skyTitle">
-        <svg viewBox="250 125 626 744" role="img" aria-labelledby="letteringTitle">
-          <title id="letteringTitle">空气罐头</title>
-          <mask id="letteringMask" x="250" y="125" width="626" height="744" maskUnits="userSpaceOnUse" style="mask-type:alpha">
-            <image href="assets/opening-lettering.png" width="1280" height="960"/>
-          </mask>
-          <g mask="url(#letteringMask)">
-            <rect class="lettering-light" x="250" y="125" width="626" height="744" fill="currentColor"/>
-            <rect class="lettering-blue" x="250" y="125" width="626" height="744" fill="#245c94"/>
+    <canvas class="field" id="field" aria-hidden="true"></canvas>
+    <canvas class="refraction" id="refraction" aria-hidden="true" hidden></canvas>
+    <header class="sky-head">
+      <div class="event">
+        <svg class="ria" viewBox="0 0 200 108" role="img" aria-label="RIA">
+          <g id="riaMark">
+            <path d="M5 80C15 80 16 78 19 70L38 11 49 9 29 71Q26 80 39 80L38 82H5Z"/>
+            <path d="M23 25C27 30 21 35 16 32C13 31 12 29 12 26C12 15 37 8 56 8C77 8 87 14 87 25C87 39 72 47 47 48L36 48 37 46 44 46C61 46 75 39 75 23C75 15 70 10 56 10C39 10 16 17 16 26Q19 21 23 25Z"/>
+            <path d="M39 46L48 46C83 46 56 95 99 95C121 95 143 86 165 86C178 86 188 89 196 96Q197 97 196 97C187 92 177 90 167 90C143 90 124 101 96 101C45 101 68 48 39 48Z"/>
+            <path d="M79 80C89 80 90 78 93 70L110 20Q113 11 100 11L101 9H135L134 11C124 11 123 13 120 21L103 71Q100 80 113 80L112 82H78Z"/>
+            <path d="M119 80C125 80 128 78 134 70L183 7H186L182 71Q181 80 192 80L191 82H158L159 80Q170 80 171 71L174.5 22 136 72Q130 80 143 80L142 82H118Z M149 54H177V57H147Z"/>
           </g>
         </svg>
+        <div class="event-text">
+          <span data-t="sky.headerLead">太热爱杭州站</span>
+          <span class="caption" data-t="sky.headerTrail">艾热 AIR 个人应援集星</span>
+        </div>
+      </div>
+      <div class="utilities">
+        <button class="guide-trigger" id="openGuide" type="button" aria-haspopup="dialog">
+          <span data-t="guide.title">集星指南</span>
+        </button>
+        <button class="sound" type="button" id="sound" aria-pressed="false" data-t-attr="aria-label:a11y.sound;title:a11y.sound" hidden>
+          <span aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+        </button>
+      </div>
+    </header>
+    <div class="stage" id="stage">
+      <h1 class="sky-title" id="skyTitle">
+        <span class="lettering" role="img" aria-label="空气罐头"></span>
       </h1>
       <div id="stars"></div>
-      <div class="sky-bottom">
+    </div>
+    <footer class="sky-bottom">
+      <div id="homeNote">
         <div class="sky-progress">
           <p class="count" id="count" aria-live="polite" aria-atomic="true"></p>
           <span class="progress-stars" id="progressStars" aria-hidden="true"></span>
         </div>
-        <button class="sky-result" id="viewResult" type="button" hidden><span data-t="sky.viewResult">查看海报</span><span aria-hidden="true">↗</span></button>
+        <p id="hint" class="hint" hidden></p>
+        <button class="text-action" id="viewResult" type="button" hidden><span data-t="sky.viewResult">查看海报</span></button>
       </div>
-    </div>
+      <div id="lit" hidden aria-live="polite" aria-atomic="true">
+        <p class="lit-eyebrow"><span id="litName"></span><span id="litEyebrow"></span></p>
+        <button class="text-action" id="litNext" type="button">去下一站</button>
+      </div>
+    </footer>
   </section>
 </main>
 
@@ -60,26 +74,27 @@
 
 <div class="toast" id="toast" role="status"></div>
 
-<div class="lit-modal" id="lit" role="dialog" aria-modal="true" aria-labelledby="litName">
-  <div class="lit-card">
-    <div class="lit-star" aria-hidden="true"><svg viewBox="-40 -40 80 80"><circle class="lit-halo" r="38" fill="url(#haloG)"/><circle class="lit-ring" r="14"/><g transform="scale(1.35)"><path class="lit-core" d="M0-16C2-5 5-2 16 0C5 2 2 5 0 16C-2 5-5 2-16 0C-5-2-2-5 0-16Z"/></g></svg></div>
-    <span class="lit-eyebrow" id="litEyebrow"></span>
-    <h2 class="lit-name" id="litName"></h2>
-    <p class="lit-lyric" id="litLyric"></p>
-    <div class="lit-dots" id="litDots" aria-hidden="true"></div>
-    <button class="btn lit-btn" id="litNext" type="button">去下一站</button>
-    <small class="lit-left" id="litLeft"></small>
-  </div>
+<div class="lit-modal" id="guide" role="dialog" aria-modal="true" aria-labelledby="guideTitle">
+  <section class="lit-card guide-card">
+    <svg class="ria" viewBox="0 0 200 108" role="img" aria-label="RIA"><use href="#riaMark"/></svg>
+    <h2 class="lit-name" id="guideTitle" data-t="guide.title"></h2>
+    <p class="guide-text" id="guideText"></p>
+    <ol id="route"></ol>
+    <p class="guide-text guide-reward"><span data-t="guide.note"></span>
+      <strong data-t="guide.gift"></strong>
+    </p>
+    <button class="btn lit-btn" id="closeGuide" type="button" data-t="guide.close"></button>
+  </section>
 </div>
 
 <div class="lit-modal" id="idm" role="dialog" aria-modal="true" aria-labelledby="idTitle">
   <form class="lit-card" id="idForm" autocomplete="off">
-    <div class="lit-star" aria-hidden="true"><svg viewBox="-40 -40 80 80"><circle class="lit-halo" r="38" fill="url(#haloG)"/><circle class="lit-ring" r="14"/><g transform="scale(1.35)"><path class="lit-core" d="M0-16C2-5 5-2 16 0C5 2 2 5 0 16C-2 5-5 2-16 0C-5-2-2-5 0-16Z"/></g></svg></div>
-    <span class="lit-eyebrow" data-t="idModal.eyebrow"></span>
+    <svg class="ria" viewBox="0 0 200 108" role="img" aria-label="RIA"><use href="#riaMark"/></svg>
+
     <h2 class="lit-name id-title" id="idTitle" data-t="idModal.title"></h2>
-    <p class="id-note" id="idNote"></p>
+    <p class="id-note" id="idNote" role="status"></p>
     <label class="id-label" for="idInput" data-t="idModal.placeholder">输入你的 ID</label>
-    <div class="id-field"><span aria-hidden="true">@</span><input id="idInput" type="text" maxlength="16" enterkeyhint="done"></div>
+    <div class="id-field"><span aria-hidden="true">@</span><input aria-describedby="idNote" id="idInput" type="text" maxlength="16" enterkeyhint="done"></div>
     <button class="btn lit-btn" type="submit" data-t="idModal.submit"></button>
     <button class="id-anon" id="idAnon" type="button" data-t="idModal.anonymous"></button>
   </form>
@@ -88,26 +103,35 @@
 <div class="done" id="done" role="dialog" aria-modal="true" data-t-attr="aria-label:done.label">
   <img class="done-backdrop" id="doneBackdrop" alt="" aria-hidden="true" hidden>
   <div class="done-inner">
-    <button class="done-back" id="closeDone" type="button" data-t-attr="aria-label:done.close;title:done.close">
-      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 12H5m6-6-6 6 6 6"/></svg>
-    </button>
+    <div class="done-tools">
+      <span data-t="done.label"></span>
+      <button class="done-back" id="closeDone" type="button" data-t-attr="aria-label:done.close;title:done.close">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 12H5m6-6-6 6 6 6"/></svg>
+      </button>
+      <button class="edit-name" type="button" id="editName" data-t="done.edit"></button>
+    </div>
     <figure class="result">
-      <img id="resultImg" width="1080" height="1579" alt="" data-t-attr="alt:a11y.resultImg" hidden>
+      <img id="resultImg" width="1200" height="1754" alt="" data-t-attr="alt:a11y.resultImg" hidden>
       <span class="result-loading" id="resultLoading" role="status" data-t="done.loading"></span>
     </figure>
+    <p class="poster-rank" id="posterRank" hidden></p>
     <div class="done-actions">
-      <button class="btn done-save" id="saveImg" type="button" disabled>
+      <a class="btn done-save" id="saveImg" aria-disabled="true" download>
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg>
         <span data-t="done.save"></span>
-      </button>
+      </a>
       <a class="done-message" data-t-attr="href:links.messages"><span data-t="done.goMessage"></span><span aria-hidden="true">↗</span></a>
-      <p class="done-hint" id="doneHint" data-t="done.hint" hidden></p>
+      <p class="done-hint" id="doneHint" hidden><span data-t="done.hint"></span><span data-t="guide.gift"></span></p>
     </div>
   </div>
 </div>
 
-<script src="water-scene.js?v=blue-sweeps1"></script>
-<script src="water.js?v=ripple-before-star2"></script>
-<script src="app.js?v=ripple-before-star1"></script>
+<script src="star-trails.js?v=ria7"></script>
+<script src="butterfly.js?v=ria6"></script>
+<script src="water-scene.js?v=ria6"></script>
+<script src="ripple.js?v=ria9"></script>
+<script src="water.js?v=ria9"></script>
+<script src="wind-chime.js?v=ria10"></script>
+<script src="app.js?v=ria13"></script>
 </body>
 </html>

@@ -8,6 +8,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 POSTER_IMAGES = {
+    "assets/reveal-preview.jpg": "image/jpeg",
+    "assets/bg.jpg": "image/jpeg",
     "assets/opening-lettering.png": "image/png",
     "assets/illustration-revealed.webp": "image/webp",
     "assets/star-watercolor.webp": "image/webp",

@@ -1,14 +1,17 @@
 const StarTrails = (() => {
   const {sin,cos,PI} = Math, tau = PI * 2;
   // Draw the hairline exposures once. Rotate them as a single circular field in screen space.
-  function makeStarTrails(w, h, x, y) {
+  function makeStarTrails(w, h, x, y, reuse) {
     const outer = Math.ceil(Math.hypot(Math.max(x,w-x), Math.max(y,h-y))) + 3;
     const diameter = outer * 2;
-    const pixels = Math.ceil(Math.min(1800, diameter * Math.min(1.78, devicePixelRatio || 1)));
-    const sky = document.createElement('canvas');
-    sky.width = sky.height = pixels;
+    const limit = Math.min(w,h) <= 600 ? 1280 : 1800;
+    const pixels = Math.ceil(Math.min(limit, diameter * Math.min(1.78, devicePixelRatio || 1)));
+    const sky = reuse || document.createElement('canvas');
+    if (sky.width !== pixels || sky.height !== pixels) sky.width = sky.height = pixels;
     const ink = sky.getContext('2d');
-    if (!ink) return null;
+    if (!ink) { sky.width = sky.height = 0; return null; }
+    ink.setTransform(1,0,0,1,0,0);
+    ink.clearRect(0,0,pixels,pixels);
     ink.setTransform(pixels / diameter, 0, 0, pixels / diameter, pixels / 2, pixels / 2);
 
     let seed = 12863;
@@ -72,11 +75,11 @@ const StarTrails = (() => {
     return {sky, outer};
   }
 
-  function create(w,h,box) {
+  function create(w,h,box,previous) {
     const cx=w*.5, cy=box.y+box.height*.462;
-    const trails=makeStarTrails(w,h,cx,cy);
+    const trails=makeStarTrails(w,h,cx,cy,previous?.texture);
     const scale=Math.max(.78,Math.min(1.23,box.width/390));
-    return (ctx,time,opacity,travel)=>{
+    const draw=(ctx,time,opacity,travel)=>{
       if(opacity<=0) return;
       // Both layers share a centre and rotation. Only the ripple radii expand.
       ctx.save();
@@ -102,6 +105,8 @@ const StarTrails = (() => {
       }
       ctx.restore();
     };
+    draw.texture=trails?.sky;
+    return draw;
   }
   return {create};
 })();

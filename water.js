@@ -1,9 +1,9 @@
-function createWaterSurface(sky,spots,artworkSrc) {
+function createWaterSurface(sky,spots,layered) {
   const canvas=sky.querySelector('#field'), stage=sky.querySelector('#stage');
-  const ctx=canvas.getContext('2d',{alpha:false});
+  const ctx=canvas.getContext('2d',{alpha:layered});
   const stars=[...stage.querySelectorAll('.star')];
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  const ripple=createRipple(sky,artworkSrc,refresh);
+  const ripple=createRipple(sky,layered,refresh);
   // All times in seconds. The star and the reveal share the same start time.
   const delay=3;
   const pulses=[
@@ -18,7 +18,8 @@ function createWaterSurface(sky,spots,artworkSrc) {
     const b=sky.getBoundingClientRect(), s=stage.getBoundingClientRect();
     const w=b.width,h=b.height;
     if(!w || !h) return;
-    const dpr=Math.min(devicePixelRatio||1,2.5,Math.sqrt(1800000/(w*h)));
+    const mobile=layered || Math.min(w,h)<=600;
+    const dpr=Math.min(devicePixelRatio||1,mobile ? 2 : 2.5,Math.sqrt((mobile ? 1100000 : 1800000)/(w*h)));
     const layout=[w,h,dpr,s.width,s.height,s.top-b.top,s.left-b.left].join(',');
     if(layout===previousSize) return;
     previousSize=layout;
@@ -53,7 +54,7 @@ function createWaterSurface(sky,spots,artworkSrc) {
       ripple.drop(...ripple.target(order.length-1,phase.index),order.length===spots.length ? 1.25 : .71);
     }
     finished=ripple.reveal(ctx,order,phase,age,delay,time);
-    const opening=order.length===spots.length && phase && age>delay+phase.duration*.6;
+    const opening=ripple.ready() && order.length===spots.length && phase && age>delay+phase.duration*.6;
     sky.classList.toggle('sky--revealed',!!(opening || finished));
     document.body.classList.toggle('night',!(opening || finished));
     waving=ripple.draw(ctx,now);
@@ -129,5 +130,5 @@ function createWaterSurface(sky,spots,artworkSrc) {
     const observer=new ResizeObserver(measure);
     observer.observe(sky); observer.observe(stage);
   } else window.addEventListener('resize',measure);
-  return {sync,settle,orderOf,pause(value){paused=value;refresh();}};
+  return {sync,settle,orderOf,setArtwork:ripple.setArtwork,ready:ripple.ready,pause(value){paused=value;refresh();}};
 }

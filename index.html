@@ -12,12 +12,14 @@
 <meta property="og:image" content="assets/illustration-revealed.webp">
 <meta name="twitter:card" content="summary_large_image">
 <title data-t="page.title">空气罐头 · 线下应援集星</title>
+<link rel="preload" as="image" href="assets/reveal-preview.jpg" media="(max-width:760px)" fetchpriority="high">
 <link rel="preload" as="font" href="assets/fonts/airstar-noto-serif-sc.woff2" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=ria13">
+<link rel="stylesheet" href="style.css?v=ria14">
 </head>
 <body>
 <main class="page">
   <section class="sky hero" id="sky" aria-labelledby="skyTitle" data-enter>
+    <div id="artBed" class="art-bed" aria-hidden="true" hidden></div>
     <canvas class="field" id="field" aria-hidden="true"></canvas>
     <canvas class="refraction" id="refraction" aria-hidden="true" hidden></canvas>
     <header class="sky-head">
@@ -51,6 +53,7 @@
       </h1>
       <div id="stars"></div>
     </div>
+    <button class="art-retry" type="button" id="artRetry" data-t="sky.retryArt" hidden>原画加载失败，点此重试</button>
     <footer class="sky-bottom">
       <div id="homeNote">
         <div class="sky-progress">
@@ -126,12 +129,12 @@
   </div>
 </div>
 
-<script src="star-trails.js?v=ria7"></script>
+<script src="star-trails.js?v=ria14"></script>
 <script src="butterfly.js?v=ria6"></script>
-<script src="water-scene.js?v=ria6"></script>
-<script src="ripple.js?v=ria9"></script>
-<script src="water.js?v=ria9"></script>
+<script src="water-scene.js?v=ria14"></script>
+<script src="ripple.js?v=ria14"></script>
+<script src="water.js?v=ria14"></script>
 <script src="wind-chime.js?v=ria10"></script>
-<script src="app.js?v=ria13"></script>
+<script src="app.js?v=ria14"></script>
 </body>
 </html>

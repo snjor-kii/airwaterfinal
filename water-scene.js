@@ -33,7 +33,7 @@ function prepareWater(art, wash, blue, box, w, h, scale, previous) {
     study.globalAlpha=1;
     study.globalCompositeOperation='source-over';
   }
-  if (!art.naturalWidth) return {base:study.canvas};
+  if (!art?.naturalWidth) return {base:study.canvas};
   const original = surface(previous?.original), paper = surface();
   paper.fillStyle = '#eaf8ff';
   paper.fillRect(0,0,w,h);

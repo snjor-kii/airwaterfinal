@@ -116,16 +116,18 @@ function lagoonOptics(canvas) {
   };
 }
 
-function createRipple(sky, src, refresh) {
-  const art = new Image(), wash = new Image(), blue = new Image(), film = sky.querySelector('#refraction');
+function createRipple(sky, layered, refresh) {
+  const wash = new Image(), blue = new Image(), film = sky.querySelector('#refraction');
+  const bed = sky.querySelector('#artBed');
+  let art = null;
   const create = () => document.createElement('canvas').getContext('2d');
-  const mask = create(), low = create();
+  const mask = layered ? null : create(), low = create();
   let w, h, points, waves, colors, gpu, cache = '', previous = 0, carry = 0;
   let impulses = [], activeUntil = 0;
   const step = 1/120;
   const clamp = n => Math.min(1,Math.max(0,n));
   function prepare() {
-    if (location.protocol === 'file:' && !window.airstarOfflineImages) return;
+    if (layered || (location.protocol === 'file:' && !window.airstarOfflineImages)) return;
     try { gpu = lagoonOptics(film) || null; } catch { gpu = null; }
   }
   film.addEventListener('webglcontextlost',e => {
@@ -137,33 +139,48 @@ function createRipple(sky, src, refresh) {
   const smooth = n => clamp(n)**2*(3-2*clamp(n));
   function paint() {
     if (!w) return;
-    paper=prepareWater(art,wash,blue,box,w,h,scale,paper);
+    if (layered && art) {
+      Object.assign(art.style,{left:box.x+'px',top:box.y+'px',width:box.width+'px',height:box.height+'px'});
+    }
+    paper=prepareWater(layered ? null : art,wash,blue,box,w,h,scale,paper);
     cache='';
   }
   // Coalesce simultaneous image loads and reuse the large surfaces on mobile Safari.
   let repaint=0;
-  art.onload = wash.onload = blue.onload = () => {
+  wash.onload = blue.onload = () => {
     if (!repaint) repaint=requestAnimationFrame(()=>{repaint=0; paint(); refresh();});
   };
-  art.src = window.airstarOfflineImages?.[src] || src;
+  function setArtwork(image) {
+    art=image;
+    if (layered) {
+      bed.textContent='';
+      bed.appendChild(image);
+      bed.hidden=false;
+    }
+    paint();
+    refresh();
+  }
+  const ready=()=>layered ? !!art : !!paper?.original;
   const blueSrc='assets/star-watercolor.webp';
   blue.src=window.airstarOfflineImages?.[blueSrc] || blueSrc;
   const paperSrc='assets/water-wash.jpg';
   wash.src = window.airstarOfflineImages?.[paperSrc] || paperSrc;
   function resize(width,height,centers,dpr,rect) {
     w=width; h=height; points=centers; box=rect;
-    starlight=StarTrails.create(w,h,box);
+    starlight=StarTrails.create(w,h,box,starlight);
     const cells = Math.min(180/Math.max(w,h), Math.sqrt(16000/(w*h)));
     const nx = Math.max(28,Math.round(w*cells)), ny = Math.max(28,Math.round(h*cells));
     waves=lagoonWaves(nx,ny);
     low.canvas.width=nx; low.canvas.height=ny;
     colors=low.createImageData(nx,ny);
     scale=Math.min(2.5,dpr,1900/Math.max(w,h));
-    for(const canvas of [mask.canvas,film]) {
-      canvas.width=Math.round(w*scale);
-      canvas.height=Math.round(h*scale);
+    if (!layered) {
+      for(const canvas of [mask.canvas,film]) {
+        canvas.width=Math.round(w*scale);
+        canvas.height=Math.round(h*scale);
+      }
+      mask.setTransform(mask.canvas.width/w,0,0,mask.canvas.height/h,0,0);
     }
-    mask.setTransform(mask.canvas.width/w,0,0,mask.canvas.height/h,0,0);
     paint();
   }
   function target(n,index) {
@@ -203,8 +220,9 @@ function createRipple(sky, src, refresh) {
   function reveal(ctx,order,phase,age,delay,t) {
     const progress=phase ? clamp((age-delay)/phase.duration) : 1;
     const final=order.length===points.length;
-    if (paper.original && final && progress===1) {
-      ctx.drawImage(paper.original,0,0,w,h);
+    if (ready() && final && progress===1) {
+      if (layered) ctx.clearRect(0,0,w,h);
+      else ctx.drawImage(paper.original,0,0,w,h);
       return true;
     }
     ctx.drawImage(paper.base,0,0,w,h);
@@ -215,36 +233,47 @@ function createRipple(sky, src, refresh) {
     // Hold the butterfly over the water until the last pulse, then let it land with the reveal.
     const takeoff=phase ? phase.pulses[phase.pulses.length-1].at : 0;
     const travel=phase ? start+(destination-start)*smooth((age-takeoff)/(delay-takeoff+phase.duration*.6)) : destination;
-    const power=final ? 1-progress : 1;
+    const power=final && ready() ? 1-progress : 1;
     starlight(ctx,t,power,travel);
     if (phase) drawWaveFronts(ctx,phase,age);
     BlueButterfly(ctx,box,t,power,travel);
-    if(paper.original && order.length) {
-      const key=order.join(',')+':'+progress;
-      if (key!==cache) {
-        cache=key;
-        mask.clearRect(0,0,w,h);
-        order.forEach((index,n) => {
-          const p=index===phase?.index ? progress : 1;
-          if (!p) return;
-          const [sx,sy]=points[index], [tx,ty]=target(n,index);
-          const follow=smooth(p*1.8);
-          const x=sx+(tx-sx)*follow, y=sy+(ty-sy)*follow;
-          const far=Math.hypot(Math.max(tx,w-tx),Math.max(ty,h-ty));
-          const radius=(n===2 ? far+.21*box.width : box.width*(n===0 ? .38 : .415))*(1-(1-p)**1.38);
-          const feather=Math.min(radius*.70,box.width*.212);
-          const g=mask.createRadialGradient(x,y,radius-feather,x,y,radius);
-          g.addColorStop(0,'#000');g.addColorStop(.45,'#0009');g.addColorStop(1,'transparent');
-          mask.fillStyle=g;
-          mask.fillRect(x-radius,y-radius,radius*2,radius*2);
-        });
-        mask.globalCompositeOperation='source-in';
-        mask.drawImage(paper.original,0,0,w,h);
-        mask.globalCompositeOperation='source-over';
+    if (ready() && order.length) {
+      if (layered) {
+        // Uncover the <img> directly, without copying it through WebGL or a canvas mask.
+        ctx.save();
+        ctx.globalCompositeOperation='destination-out';
+        pools(ctx,order,phase,progress);
+        ctx.restore();
+      } else {
+        const key=order.join(',')+':'+progress;
+        if (key!==cache) {
+          cache=key;
+          mask.clearRect(0,0,w,h);
+          pools(mask,order,phase,progress);
+          mask.globalCompositeOperation='source-in';
+          mask.drawImage(paper.original,0,0,w,h);
+          mask.globalCompositeOperation='source-over';
+        }
+        ctx.drawImage(mask.canvas,0,0,w,h);
       }
-      ctx.drawImage(mask.canvas,0,0,w,h);
     }
     return false;
+  }
+  function pools(surface,order,phase,progress) {
+    order.forEach((index,n) => {
+      const p=index===phase?.index ? progress : 1;
+      if (!p) return;
+      const [sx,sy]=points[index], [tx,ty]=target(n,index);
+      const follow=smooth(p*1.8);
+      const x=sx+(tx-sx)*follow, y=sy+(ty-sy)*follow;
+      const far=Math.hypot(Math.max(tx,w-tx),Math.max(ty,h-ty));
+      const radius=(n===2 ? far+.21*box.width : box.width*(n===0 ? .38 : .415))*(1-(1-p)**1.38);
+      const feather=Math.min(radius*.70,box.width*.212);
+      const g=surface.createRadialGradient(x,y,radius-feather,x,y,radius);
+      g.addColorStop(0,'#000');g.addColorStop(.45,'#0009');g.addColorStop(1,'transparent');
+      surface.fillStyle=g;
+      surface.fillRect(x-radius,y-radius,radius*2,radius*2);
+    });
   }
   function drop(x,y,strength=1,direction) {
     if (!waves) return;
@@ -303,5 +332,5 @@ function createRipple(sky, src, refresh) {
     shade(ctx);
     return true;
   }
-  return {resize,drop,draw,clear,reveal,target};
+  return {resize,drop,draw,clear,reveal,target,setArtwork,ready};
 }

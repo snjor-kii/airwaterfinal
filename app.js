@@ -34,6 +34,9 @@
   }
   const SPOTS = T.spots;
   const ART = 'assets/illustration-revealed.webp';
+  const JPEG = 'assets/bg.jpg';
+  const PREVIEW = 'assets/reveal-preview.jpg';
+  const wechat = /MicroMessenger/i.test(navigator.userAgent);
   const LETTERING = 'assets/opening-lettering.png';
   const STORE = DEMO ? 'airstar-ria-demo' : 'airstarwater-live';
   const STAR = 'M0-16C2-5 5-2 16 0C5 2 2 5 0 16C-2 5-5 2-16 0C-5-2-2-5 0-16Z';
@@ -142,7 +145,38 @@
   if (localFile) {
     try { await prepareLocalImages(); } catch { /* The interactive field can run without export assets. */ }
   }
-  const water = createWaterSurface($('#sky'), SPOTS, ART);
+  // Keep the artwork in an independent image layer in the WeChat webview.
+  const layered = wechat || (DEMO && params.has('lite'));
+  const water = createWaterSurface($('#sky'), SPOTS, layered);
+  const retryArt = $('#artRetry');
+  let loadingArt = false;
+  async function loadArtwork(retry = false) {
+    if (loadingArt || water.ready()) return;
+    loadingArt = true;
+    retryArt.hidden = true;
+    const mobile = layered || matchMedia('(max-width:760px)').matches;
+    const sources = mobile ? [PREVIEW, JPEG, ART] : [ART, JPEG, PREVIEW];
+    try {
+      for (const src of sources) {
+        try {
+          const image = await loadImg(src, src === PREVIEW ? 4500 : 7500, retry);
+          water.setArtwork(image);
+          return;
+        } catch { /* The next URL has an independent cache entry. */ }
+      }
+      retryArt.hidden = false;
+    } finally {
+      loadingArt = false;
+    }
+  }
+  retryArt.onclick = () => loadArtwork(true);
+  const recoverArtwork = () => {
+    if (!document.hidden && !retryArt.hidden) loadArtwork(true);
+  };
+  window.addEventListener('online', recoverArtwork);
+  window.addEventListener('pageshow', recoverArtwork);
+  document.addEventListener('visibilitychange', recoverArtwork);
+  loadArtwork();
   let arrivalTimer, rankGeneration = 0;
   function renderProgress(showResult = true) {
     const n = litCount();
@@ -240,6 +274,7 @@
     save();
     const {reveal, hold} = water.sync(state.stars, id, () => {
       renderProgress(false);
+      if (loadingArt && !water.ready()) toast(T.sky.loadingArt);
       if (soundOn && !document.hidden) chimes.play(litCount()-1);
       const g = document.querySelector(`.star[data-id="${id}"]`);
       g.classList.remove('pop');
@@ -342,7 +377,25 @@
     });
     await imageLoader;
   }
-  const loadImg = src => new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = window.airstarOfflineImages?.[src] || src; });
+  function loadImg(src, timeout = 12000, retry = false) {
+    return new Promise((resolve, reject) => {
+      const image = new Image();
+      const timer = setTimeout(() => {
+        finish(false);
+        image.removeAttribute('src');
+      }, timeout);
+      function finish(loaded) {
+        clearTimeout(timer);
+        image.onload = image.onerror = null;
+        if (loaded && image.naturalWidth && image.naturalHeight) resolve(image);
+        else reject(new Error('Could not load ' + src));
+      }
+      image.onload = () => finish(true);
+      image.onerror = () => finish(false);
+      const suffix = retry && !localFile ? '?retry=' + Date.now() : '';
+      image.src = window.airstarOfflineImages?.[src] || src + suffix;
+    });
+  }
   const resultInk = '#143f66';
   const resultBlue = '#205787';
 
@@ -400,7 +453,7 @@
     const {headerLead, headerTrail} = T.sky;
     const caption = headerLead + headerTrail + serial;
     const [img, signature] = await Promise.all([
-      loadImg(ART), loadImg(LETTERING),
+      loadImg(ART).catch(() => loadImg(JPEG)), loadImg(LETTERING),
       document.fonts?.load('400 32px ' + SERIF, caption + (name || '')).catch(() => {}),
       document.fonts?.load('600 42px "Noto Serif SC"', headerLead + serial).catch(() => {})
     ]);
@@ -462,7 +515,6 @@
   }
 
   const done = $('#done');
-  const wechat = /MicroMessenger/i.test(navigator.userAgent);
   done.classList.toggle('is-wechat', wechat);
   $('#saveImg').hidden = wechat;
 

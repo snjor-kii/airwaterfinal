@@ -18,6 +18,8 @@ window.airstarPreviewContent = {
     "lit": "已点亮",
     "pending": "待点亮",
     "hint": "扫描应援点的二维码，点亮星星",
+    "retryArt": "原画加载失败，点此重试",
+    "loadingArt": "正在加载原画，集星进度已保留",
     "viewResult": "查看海报"
   },
 

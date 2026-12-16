@@ -79,7 +79,7 @@ const StarTrails = (() => {
     const cx=w*.5, cy=box.y+box.height*.462;
     const trails=makeStarTrails(w,h,cx,cy,previous?.texture);
     const scale=Math.max(.78,Math.min(1.23,box.width/390));
-    const draw=(ctx,time,opacity,travel)=>{
+    const draw=(ctx,time,opacity,rippleFade)=>{
       if(opacity<=0) return;
       // Both layers share a centre and rotation. Only the ripple radii expand.
       ctx.save();
@@ -95,7 +95,7 @@ const StarTrails = (() => {
         const p=(time*.235+i/3)%1, r=scale*(2+79*p);
         const a=i*2.74;
         ctx.lineWidth=.62+.62*(1-p);
-        ctx.globalAlpha=opacity*(1-travel)*.56*sin(PI*p)**1.6;
+        ctx.globalAlpha=opacity*(1-rippleFade)*.56*sin(PI*p)**1.6;
         ctx.beginPath();
         ctx.arc(0,0,r,a,a+3.1);
         ctx.stroke();

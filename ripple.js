@@ -226,17 +226,15 @@ function createRipple(sky, layered, refresh) {
       return true;
     }
     ctx.drawImage(paper.base,0,0,w,h);
-    // Station 1 uncovers the painted butterfly. If approached from another
-    // station, hover above the water until the original can take its place.
+    // Fade the central rings as the water gives way to the painting.
     const destination=order.includes(0) ? 1 : order.length ? .68 : 0;
     const start=order.length===1 ? 0 : phase?.index===0 ? .68 : destination;
-    // Hold the butterfly over the water until the last pulse, then let it land with the reveal.
-    const takeoff=phase ? phase.pulses[phase.pulses.length-1].at : 0;
-    const travel=phase ? start+(destination-start)*smooth((age-takeoff)/(delay-takeoff+phase.duration*.6)) : destination;
+    // Keep the rings visible through the last pulse.
+    const lastPulse=phase ? phase.pulses[phase.pulses.length-1].at : 0;
+    const rippleFade=phase ? start+(destination-start)*smooth((age-lastPulse)/(delay-lastPulse+phase.duration*.6)) : destination;
     const power=final && ready() ? 1-progress : 1;
-    starlight(ctx,t,power,travel);
+    starlight(ctx,t,power,rippleFade);
     if (phase) drawWaveFronts(ctx,phase,age);
-    BlueButterfly(ctx,box,t,power,travel);
     if (ready() && order.length) {
       if (layered) {
         // Uncover the <img> directly, without copying it through WebGL or a canvas mask.

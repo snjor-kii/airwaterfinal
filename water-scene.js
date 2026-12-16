@@ -1,4 +1,4 @@
-// The painting is always underneath. Only the butterfly is visible at the start.
+// The blue water and star trails initially cover the painting.
 function prepareWater(art, wash, blue, box, w, h, scale, previous) {
   const {x,y,width:iw,height:ih} = box;
   const surface = (c=document.createElement('canvas')) => {
